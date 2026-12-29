@@ -1,0 +1,12 @@
+# Local tool state and generated output. Never commit these.
+.claude/
+.playwright-mcp/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/screenshots/
+.env
+.env.local
+frontend/.env
+frontend/.env.local
+# The client's own source documents stay on Sahith's machine.
+*.pdf

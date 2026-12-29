@@ -1,0 +1,1237 @@
+openapi: 3.0.3
+info:
+  title: Tirupati LOR platform API
+  version: 0.1.0-draft
+  description: |
+    Draft contract between the screens (Sahith), the rules and records (Pranush) and access and letters (Varun).
+
+    Conventions
+    - Every response uses one envelope. Success: `{ "ok": true, "data": ... }`. Failure: `{ "ok": false, "error": { "code", "message", "details?" } }`.
+    - Aadhaar is NEVER returned in full. Responses carry the masked form `XXXX-XXXX-1234`. A full 12-digit number appears only in request bodies where a person is typed in, never in a URL or query string. The full number appears only on the letter PDF.
+    - `x-roles` on each operation lists the roles the server must allow. Anything not listed must return 403. No session returns 401.
+    - Defaults pending client answers are marked `DEFAULT Qn`.
+servers:
+  - url: /api
+security:
+  - sessionCookie: []
+tags:
+  - name: auth
+  - name: people
+  - name: lists
+  - name: requests
+  - name: letters
+  - name: priority
+  - name: history
+  - name: audit
+  - name: settings
+paths:
+  /auth/pa/login:
+    post:
+      tags: [auth]
+      summary: PA step 1, username and password
+      x-roles: [anonymous]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Password accepted, authenticator code required
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [challengeId]
+                        properties:
+                          challengeId: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/pa/verify:
+    post:
+      tags: [auth]
+      summary: PA step 2, authenticator code
+      x-roles: [anonymous]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code]
+              properties:
+                challengeId: { type: string }
+                code: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200': { $ref: '#/components/responses/SessionOk' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/politician/passkey/options:
+    post:
+      tags: [auth]
+      summary: Politician passkey, get the WebAuthn request options
+      x-roles: [anonymous]
+      security: []
+      responses:
+        '200':
+          description: WebAuthn PublicKeyCredentialRequestOptions (JSON form)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { type: object, additionalProperties: true }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/politician/passkey/verify:
+    post:
+      tags: [auth]
+      summary: Politician passkey, verify the signed assertion
+      x-roles: [anonymous]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/SessionOk' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Current user and role
+      x-roles: [pa, politician]
+      responses:
+        '200': { $ref: '#/components/responses/SessionOk' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the session
+      x-roles: [pa, politician]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /people/search:
+    post:
+      tags: [people]
+      summary: Search both lists. A POST so a typed Aadhaar number never goes in a URL.
+      x-roles: [pa, politician]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, query]
+              properties:
+                kind: { type: string, enum: [aadhaar, phone, name] }
+                query: { type: string, minLength: 2 }
+      responses:
+        '200':
+          description: Matches (confirmed people only; pending suggestions are never matched)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /lists/{list}:
+    get:
+      tags: [lists]
+      summary: View a list (Aadhaar masked)
+      x-roles: [pa, politician]
+      parameters:
+        - { $ref: '#/components/parameters/ListName' }
+        - { name: q, in: query, schema: { type: string }, description: 'Name or phone fragment only. Never an Aadhaar number.' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of people
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/PersonPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /lists/{list}/people:
+    post:
+      tags: [lists]
+      summary: Add a person to a list
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/ListName' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /lists/{list}/people/{personId}:
+    patch:
+      tags: [lists]
+      summary: Edit a person. Partial update, only the fields sent are changed. Aadhaar is sent only to replace it, and is never revealed.
+      x-roles: [politician]
+      parameters:
+        - { $ref: '#/components/parameters/ListName' }
+        - { $ref: '#/components/parameters/PersonId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [lists]
+      summary: Remove a person from a list
+      x-roles: [politician]
+      parameters:
+        - { $ref: '#/components/parameters/ListName' }
+        - { $ref: '#/components/parameters/PersonId' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /lists/party/suggestions:
+    get:
+      tags: [lists]
+      summary: Pending suggestions for the Party list
+      x-roles: [pa, politician]
+      responses:
+        '200':
+          description: Pending suggestions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [lists]
+      summary: PA suggests a new Party person. Stays pending until the politician confirms.
+      x-roles: [pa]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonInput' }
+      responses:
+        '201':
+          description: Created as pending
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /lists/party/suggestions/{personId}/confirm:
+    post:
+      tags: [lists]
+      summary: Confirm a pending suggestion
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/PersonId' }]
+      responses:
+        '200':
+          description: Now a live Party person
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /lists/party/suggestions/{personId}/reject:
+    post:
+      tags: [lists]
+      summary: Reject a pending suggestion
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/PersonId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /requests/check:
+    post:
+      tags: [requests]
+      summary: Run the eligibility check for a draft request. Saves nothing as a request.
+      x-roles: [pa, politician]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestInput' }
+      responses:
+        '200':
+          description: Eligibility result. Quota is separate from eligibility (DEFAULT Q1).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/EligibilityResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /requests:
+    post:
+      tags: [requests]
+      summary: Submit a request. A Not eligible request can still be submitted. The server re-runs the check; the client cannot set the flag.
+      x-roles: [pa, politician]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestInput' }
+      responses:
+        '201':
+          description: Created as pending
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LorRequest' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Same person already requested this week (DEFAULT X8)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /requests/queue:
+    get:
+      tags: [requests]
+      summary: This week's queue by category with quota left. Priority-list requests first, in order of arrival.
+      x-roles: [pa, politician]
+      responses:
+        '200':
+          description: The queue
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Queue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /requests/{requestId}:
+    get:
+      tags: [requests]
+      summary: One request
+      x-roles: [pa, politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LorRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /requests/{requestId}/dates:
+    patch:
+      tags: [requests]
+      summary: PA confirms new dates on a carried-over request. Nothing else is editable. (DEFAULT Q3)
+      x-roles: [pa, politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [darshanDate]
+              properties:
+                darshanDate: { type: string, format: date }
+                accommodationFrom: { type: string, format: date, nullable: true }
+                accommodationTo: { type: string, format: date, nullable: true }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LorRequest' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /requests/{requestId}/approve:
+    post:
+      tags: [requests]
+      summary: 'Approve. One transaction: uses a slot, marks the term, takes a letter number, updates the list.'
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Approved' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DecisionConflict' }
+  /requests/{requestId}/approve-anyway:
+    post:
+      tags: [requests]
+      summary: Approve a Not eligible request. A reason is required. Does not go past the weekly quota (DEFAULT Q5).
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DecisionInput'
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { type: string, minLength: 3 }
+      responses:
+        '200': { $ref: '#/components/responses/Approved' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DecisionConflict' }
+  /requests/{requestId}/reject:
+    post:
+      tags: [requests]
+      summary: Reject. Reason optional.
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DecisionInput'
+                - type: object
+                  properties:
+                    reason: { type: string }
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LorRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DecisionConflict' }
+
+  /letters:
+    get:
+      tags: [letters]
+      summary: The Approved list
+      x-roles: [pa, politician]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of letters
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LetterPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /letters/{letterId}/pdf:
+    get:
+      tags: [letters]
+      summary: The print-ready PDF, generated on the server. Cancelled letters are refused.
+      x-roles: [pa, politician]
+      parameters: [{ $ref: '#/components/parameters/LetterId' }]
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Letter is cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /letters/{letterId}/prints:
+    post:
+      tags: [letters]
+      summary: Record a print or reprint (who and when are taken from the session)
+      x-roles: [pa, politician]
+      parameters: [{ $ref: '#/components/parameters/LetterId' }]
+      responses:
+        '200':
+          description: Print recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Letter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /letters/{letterId}/cancel:
+    post:
+      tags: [letters]
+      summary: Cancel a letter. Number kept and never reused. Slot and term record returned (DEFAULT Q6).
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/LetterId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Letter' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /priority-list:
+    get:
+      tags: [priority]
+      summary: Carried-over requests in order of arrival
+      x-roles: [pa, politician]
+      responses:
+        '200':
+          description: The priority list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/LorRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /priority-list/{requestId}:
+    delete:
+      tags: [priority]
+      summary: Remove an entry. Logged with the reason.
+      x-roles: [politician]
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /history:
+    get:
+      tags: [history]
+      summary: Every request with status, who entered, who decided, when
+      x-roles: [pa, politician]
+      parameters:
+        - { name: week, in: query, schema: { type: string, format: date }, description: 'Any date in the week' }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/Category' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/RequestStatus' } }
+        - { name: personId, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of requests
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/RequestPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /people/{personId}/history:
+    get:
+      tags: [history]
+      summary: Every letter this person has received, across terms
+      x-roles: [pa, politician]
+      parameters: [{ $ref: '#/components/parameters/PersonId' }]
+      responses:
+        '200':
+          description: Letters for the person
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Letter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audit-log:
+    get:
+      tags: [audit]
+      summary: The audit log. Politician only. Add-only in the database.
+      x-roles: [politician]
+      parameters:
+        - { name: user, in: query, schema: { type: string, enum: [pa, politician] } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuditPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /settings:
+    get:
+      tags: [settings]
+      summary: Read settings
+      x-roles: [politician]
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Settings' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      summary: Update quotas, companion limit, term dates, reset day. Each change is logged.
+      x-roles: [politician]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettingsInput' }
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Settings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/new-term:
+    post:
+      tags: [settings]
+      summary: Start a new term. Clears the once-per-term record, keeps old history.
+      x-roles: [politician]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [termStart, termEnd]
+              properties:
+                termStart: { type: string, format: date }
+                termEnd: { type: string, format: date }
+      responses:
+        '200':
+          description: Settings with the new term
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OkEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Settings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/letterhead:
+    put:
+      tags: [settings]
+      summary: Upload the letterhead image
+      x-roles: [politician]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/signature:
+    put:
+      tags: [settings]
+      summary: Upload the signature image. Never returned by any endpoint; used only to build the PDF.
+      x-roles: [politician]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: lor_session
+      description: HttpOnly, Secure, SameSite=Strict session cookie set by the login endpoints. Never readable by JavaScript.
+  parameters:
+    ListName:
+      name: list
+      in: path
+      required: true
+      schema: { type: string, enum: [party, friends-family] }
+    PersonId:
+      name: personId
+      in: path
+      required: true
+      schema: { type: string }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string }
+    LetterId:
+      name: letterId
+      in: path
+      required: true
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+  responses:
+    Empty:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: { type: boolean, enum: [true] }
+              data: { type: object, nullable: true }
+    SessionOk:
+      description: Signed in
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/OkEnvelope'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Session' }
+    Approved:
+      description: Approved. Carries the reserved letter number.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/OkEnvelope'
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    required: [request, letter]
+                    properties:
+                      request: { $ref: '#/components/schemas/LorRequest' }
+                      letter: { $ref: '#/components/schemas/Letter' }
+    Unauthenticated:
+      description: No valid session, or sign-in failed (never says which part)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: Signed in but the role may not do this
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: No such record
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ValidationError:
+      description: Input rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    TooManyAttempts:
+      description: Too many attempts. Blocked and logged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    DecisionConflict:
+      description: QUOTA_EXHAUSTED (last slot taken) or ALREADY_DECIDED (request no longer pending)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    OkEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, enum: [true] }
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { type: boolean, enum: [false] }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - UNAUTHENTICATED
+                - FORBIDDEN
+                - VALIDATION_ERROR
+                - QUOTA_EXHAUSTED
+                - ALREADY_DECIDED
+                - DUPLICATE_THIS_WEEK
+                - TOO_MANY_ATTEMPTS
+                - NOT_FOUND
+                - LETTER_CANCELLED
+                - INTERNAL
+            message: { type: string, description: 'Safe to show. Never contains a full Aadhaar number.' }
+            details:
+              type: object
+              additionalProperties: true
+    Role:
+      type: string
+      enum: [pa, politician]
+    Session:
+      type: object
+      required: [userId, role, displayName]
+      properties:
+        userId: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        displayName: { type: string }
+    Category:
+      type: string
+      enum: [party, friends_family, darshan_300]
+    RequestStatus:
+      type: string
+      enum: [pending, approved, issued, cancelled, rejected, carried_over]
+    MaskedAadhaar:
+      type: string
+      pattern: '^XXXX-XXXX-\d{4}$'
+      example: XXXX-XXXX-1234
+    AadhaarInput:
+      type: string
+      pattern: '^\d{12}$'
+      description: Request bodies only. Never a URL, never echoed back.
+    PartyRole:
+      type: string
+      enum: [MPP, ZPTC, MPTC, Sarpanch]
+    Person:
+      type: object
+      required: [id, list, name, phone, aadhaarMasked, status]
+      properties:
+        id: { type: string }
+        list: { type: string, enum: [party, friends-family] }
+        name: { type: string }
+        partyRole: { $ref: '#/components/schemas/PartyRole' }
+        place: { type: string, description: Mandal or village }
+        relation: { type: string, description: Friends and Family only }
+        phone: { type: string }
+        aadhaarMasked: { $ref: '#/components/schemas/MaskedAadhaar' }
+        status: { type: string, enum: [confirmed, pending] }
+        usedThisTerm: { type: boolean }
+        lastLetterDate: { type: string, format: date, nullable: true }
+    PersonInput:
+      type: object
+      required: [name, phone, aadhaar]
+      properties:
+        name: { type: string, minLength: 2 }
+        partyRole: { $ref: '#/components/schemas/PartyRole' }
+        place: { type: string }
+        relation: { type: string }
+        phone: { type: string, pattern: '^\d{10}$' }
+        aadhaar: { $ref: '#/components/schemas/AadhaarInput' }
+    PersonUpdate:
+      type: object
+      description: Partial update. Send only the fields that change. Leave aadhaar out to keep the stored number.
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2 }
+        partyRole: { $ref: '#/components/schemas/PartyRole' }
+        place: { type: string }
+        relation: { type: string }
+        phone: { type: string, pattern: '^\d{10}$' }
+        aadhaar: { $ref: '#/components/schemas/AadhaarInput' }
+    PersonPage:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Person' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    RequestInput:
+      type: object
+      required: [category, cellNumber, darshanDate, companions, darshanType]
+      description: |
+        Provide `personId` for someone on a list, or `newPerson` for someone not on one (DEFAULT Q7).
+        The client cannot send a flag; eligibility is always computed by the server.
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        personId: { type: string }
+        newPerson:
+          type: object
+          required: [name, aadhaar]
+          properties:
+            name: { type: string, minLength: 2 }
+            aadhaar: { $ref: '#/components/schemas/AadhaarInput' }
+            relation: { type: string }
+        cellNumber: { type: string, pattern: '^\d{10}$' }
+        darshanDate: { type: string, format: date }
+        accommodationFrom: { type: string, format: date, nullable: true }
+        accommodationTo: { type: string, format: date, nullable: true }
+        protocolDate: { type: string, format: date, nullable: true }
+        darshanType: { type: string, enum: [vip_break, archana] }
+        companions: { type: integer, minimum: 0, description: 'A count only, capped by the companion limit in Settings. No names.' }
+        referredBy: { type: string }
+    Flag:
+      type: string
+      enum: [eligible, not_eligible]
+    ReasonCode:
+      type: string
+      enum:
+        - OK
+        - NOT_ON_PARTY_LIST
+        - NEW_FRIENDS_FAMILY
+        - ALREADY_RECEIVED_THIS_TERM
+        - SUGGESTION_PENDING
+        - DUPLICATE_THIS_WEEK
+    QuotaInfo:
+      type: object
+      required: [category, limit, used, left]
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        limit: { type: integer }
+        used: { type: integer }
+        left: { type: integer }
+    EligibilityResult:
+      type: object
+      required: [flag, reasonCode, reason, quota]
+      properties:
+        flag: { $ref: '#/components/schemas/Flag' }
+        reasonCode: { $ref: '#/components/schemas/ReasonCode' }
+        reason: { type: string, example: Already received a letter on 12 Mar 2026 }
+        newFriendsFamily: { type: boolean }
+        previousLetterDate: { type: string, format: date, nullable: true }
+        quota: { $ref: '#/components/schemas/QuotaInfo' }
+    LorRequest:
+      type: object
+      required: [id, category, personName, aadhaarMasked, flag, reasonCode, reason, status, enteredAt, darshanDate, companions]
+      properties:
+        id: { type: string }
+        category: { $ref: '#/components/schemas/Category' }
+        personId: { type: string, nullable: true }
+        personName: { type: string }
+        aadhaarMasked: { $ref: '#/components/schemas/MaskedAadhaar' }
+        cellNumber: { type: string }
+        flag: { $ref: '#/components/schemas/Flag' }
+        reasonCode: { $ref: '#/components/schemas/ReasonCode' }
+        reason: { type: string }
+        newFriendsFamily: { type: boolean }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        darshanDate: { type: string, format: date }
+        accommodationFrom: { type: string, format: date, nullable: true }
+        accommodationTo: { type: string, format: date, nullable: true }
+        protocolDate: { type: string, format: date, nullable: true }
+        darshanType: { type: string, enum: [vip_break, archana] }
+        companions: { type: integer }
+        referredBy: { type: string }
+        enteredBy: { $ref: '#/components/schemas/Role' }
+        enteredAt: { type: string, format: date-time }
+        decidedBy: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        decisionReason: { type: string, nullable: true }
+        carriedOver: { type: boolean }
+        needsNewDate: { type: boolean, description: 'Carried over and the date has passed. Cannot be approved until the PA confirms a new date. (DEFAULT Q3)' }
+        letterId: { type: string, nullable: true }
+        letterNumber: { type: string, nullable: true }
+    RequestPage:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LorRequest' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    QueueGroup:
+      type: object
+      required: [category, quota, requests]
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        quota: { $ref: '#/components/schemas/QuotaInfo' }
+        requests:
+          type: array
+          description: Priority-list requests first, in order of arrival, then this week's.
+          items: { $ref: '#/components/schemas/LorRequest' }
+    Queue:
+      type: object
+      required: [weekStart, groups]
+      properties:
+        weekStart: { type: string, format: date }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/QueueGroup' }
+    DecisionInput:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+          description: The client sends one per tap so a double tap cannot approve twice.
+    Letter:
+      type: object
+      required: [id, number, requestId, personName, aadhaarMasked, category, darshanDate, status, printCount]
+      properties:
+        id: { type: string }
+        number: { type: string, example: 'Lr.No. 02/99/PA/MSME,SERP,NRIE&R/Dt.11.08.2025' }
+        requestId: { type: string }
+        personId: { type: string, nullable: true }
+        personName: { type: string }
+        aadhaarMasked: { $ref: '#/components/schemas/MaskedAadhaar' }
+        category: { $ref: '#/components/schemas/Category' }
+        darshanDate: { type: string, format: date }
+        approvedAt: { type: string, format: date-time }
+        approvedBy: { type: string }
+        status: { type: string, enum: [approved, issued, cancelled] }
+        printCount: { type: integer }
+        lastPrintedAt: { type: string, format: date-time, nullable: true }
+        lastPrintedBy: { type: string, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        term: { type: string, description: 'Term the letter belongs to, for example 2024-2029' }
+    LetterPage:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Letter' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    AuditEntry:
+      type: object
+      required: [id, at, actor, action, summary]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actor: { $ref: '#/components/schemas/Role' }
+        action: { type: string, example: request.approved }
+        recordId: { type: string, nullable: true }
+        summary: { type: string, description: 'Human readable. Never contains a full Aadhaar number.' }
+    AuditPage:
+      type: object
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEntry' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Settings:
+      type: object
+      required: [quotas, companionLimit, termStart, termEnd, resetDay]
+      properties:
+        quotas:
+          type: object
+          required: [party, friends_family, darshan_300]
+          properties:
+            party: { type: integer, minimum: 0 }
+            friends_family: { type: integer, minimum: 0 }
+            darshan_300: { type: integer, minimum: 0 }
+        companionLimit: { type: integer, minimum: 0 }
+        termStart: { type: string, format: date }
+        termEnd: { type: string, format: date }
+        resetDay: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        hasLetterhead: { type: boolean }
+        hasSignature: { type: boolean }
+    SettingsInput:
+      type: object
+      properties:
+        quotas:
+          type: object
+          properties:
+            party: { type: integer, minimum: 0 }
+            friends_family: { type: integer, minimum: 0 }
+            darshan_300: { type: integer, minimum: 0 }
+        companionLimit: { type: integer, minimum: 0 }
+        termStart: { type: string, format: date }
+        termEnd: { type: string, format: date }
+        resetDay: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
