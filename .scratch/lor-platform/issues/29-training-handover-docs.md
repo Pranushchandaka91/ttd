@@ -28,3 +28,10 @@ The payment split between the three of you (decide together, in writing, separat
 
 ## Notes
 Settle the lawyer question about real Aadhaar and the scanned signature before real data goes in.
+
+## Progress (30 Dec 2026)
+First draft written on branch `docs/ticket-29-training-guides`, in `guides/`: `pa-guide.md`, `politician-guide.md`, `handover-checklist.md`, with fake-data screenshots in `guides/img/`. Status stays `backlog` because the ticket depends on 27 (blocked) and external item V9, and the drafts are not reviewed.
+- English only (default for X3, not yet answered by the client).
+- The politician's lost-phone steps are left empty; they come from Varun's recovery process (V5).
+- Spots that depend on staging or open client answers are marked in the text (Q3, Q5, Q6, X11, V2, V8). The test plan (someone who did not build it follows each guide on staging) is not done.
+- The handover checklist rows are filled in; every answer column is blank on purpose.
