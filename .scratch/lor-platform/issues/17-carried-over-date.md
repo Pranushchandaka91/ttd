@@ -39,3 +39,9 @@ Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 23 files, 230 te
 ## Review follow-up (30 Dec 2026)
 
 The review found my test "politician can approve after the PA confirms a date" would also pass if the date change did nothing, because the queue already shows a disabled Approve button. It now checks that Approve is enabled, clicks it, and checks the letter number appears and the request is approved.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (5 in all): PASS 4, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

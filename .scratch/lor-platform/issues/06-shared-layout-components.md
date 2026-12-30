@@ -34,3 +34,9 @@ Use the shadcn MCP before hand-rolling anything and frontend-design for directio
 
 ## Review summary
 Two shells (PA desktop with side nav, politician phone with bottom nav and sign out), `MaskedAadhaar` (allow-list: only `XXXX-XXXX-1234` is drawn), `StatusBadge`, `EligibilityFlag` (always with its reason), `QuotaCounter` (slot pips), `ErrorBanner`. Design tokens: radius capped at 4px, Geist Mono for data (`.data`), ink-teal accent, light theme only; see `frontend/DESIGN.md`. Checks: 102 Vitest tests pass; `tsc` clean; lint 0 errors; Playwright screenshots of both shells at 1440px and 360px; 6 bottom-nav targets all at least 56px tall, no horizontal overflow. A fresh-context review found 10 problems (sign-out left the UI signed in, politician had no sign-out, mask was a block-list, worker file in `dist/`, and others); all fixed and covered by tests.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (9 in all): PASS 7, PASS (note) 2. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

@@ -32,3 +32,9 @@ Defaults for Q1 and X8 are marked in code until the client answers.
 
 ## Review summary
 Read-only result panel: flag with reason, quota pips shown separately, note that Not eligible can still be submitted. Tests cover every reason (not on party list, already received with the real date, new Friends & Family, duplicate this week), confirm the panel has no editable controls, and confirm the form and storage are cleared after submit. Playwright flow passes.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 7. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

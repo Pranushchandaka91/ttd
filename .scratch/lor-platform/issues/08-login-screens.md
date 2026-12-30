@@ -32,3 +32,14 @@ Until V2 and V5 exist, build against the mock login endpoints in ticket 05.
 
 ## Review summary
 PA: password then authenticator code, with Start again and a link to the politician sign-in. Politician: passkey button using the browser's standard WebAuthn JSON helpers, with readable errors for cancel, timeout and unsupported browsers. With mocks on, the passkey prompt is skipped. Still needs Varun to confirm he owns the login endpoints and the passkey options format.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 5, PASS (mock only) 1, FAIL 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 5 (FAIL): No lost-phone message exists on either login screen (grep for lost, recover and similar found nothing). Wording is waiting for V5, but there is no placeholder. Ticket 34.
+
+New Backlog ticket: 34.
+
+Status stays In Review; only Sahith moves it to Done.

@@ -47,3 +47,13 @@ Not done, and why:
 ## Review follow-up (30 Dec 2026)
 
 The review found that the step which removes the fake-API service worker from normal builds only looked in the folder named `dist`. Building a normal release into any other folder left `mockServiceWorker.js` in the output (the JavaScript itself was clean). It now removes the file from whichever folder Vite actually writes to; I checked this by building with `--outDir` set to a temporary folder and confirming the file is gone, and the prototype build still keeps it.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (6 in all): PASS 4, CAN'T VERIFY 2. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 5 (CAN'T VERIFY): The prototype is not hosted. It needs HTTPS and a rule sending unknown paths to index.html (Sahith or Varun).
+- Criterion 6 (CAN'T VERIFY): Client's written agreement is a human step.
+
+Status stays In Review; only Sahith moves it to Done.

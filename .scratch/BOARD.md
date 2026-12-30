@@ -4,6 +4,12 @@ Feature: `lor-platform` (Sahith's slice: S1 to S8). Spec: `lor-platform/spec.md`
 The ticket's frontmatter `status` is the source of truth; this board mirrors it. Only Sahith moves a ticket to Done.
 
 ## Backlog
+- [34] Lost-phone message on the login screens (lor-platform) — P2
+- [35] Fix the "expected a native button" console error on Not allowed and the zero-quota card (lor-platform) — P3
+- [36] Add approved, issued and cancelled letters to the mock seed data (lor-platform) — P3
+- [37] Show a too-many-companions error beside the field (lor-platform) — P3
+- [38] Show the week a request was carried from on the priority list (lor-platform) — P3
+- [39] Mark every unanswered client default in code (lor-platform) — P3
 - [02] Client meeting, answers, blanked sample letter and letterhead (human) (lor-platform) — P1
 - [28] Mobile and accessibility check, real phone (human) (lor-platform) — P2
 - [29] Training guides and handover checklist (lor-platform) — P2
@@ -14,6 +20,7 @@ The ticket's frontmatter `status` is the source of truth; this board mirrors it.
 ## In Progress
 
 ## In Review
+- [33] When any call returns 401, send the user back to the sign-in screen (lor-platform) — P1
 - [07] Clickable prototype for client sign-off (lor-platform) — P1
 - [23] Cancel a letter (lor-platform) — P3
 - [17] Carried-over request: confirm a new date (lor-platform) — P2
@@ -52,6 +59,8 @@ The ticket's frontmatter `status` is the source of truth; this board mirrors it.
 ## Status summary (30 Dec 2026)
 
 **Finished and waiting for Sahith's review (In Review):** every screen for both roles on the mock API (tickets 01, and 03 to 23, plus 31). Ticket 32 (the visual redesign) is Done. Latest checks: `npx tsc -b` clean, `npx vitest run` 238 passed, `npm run lint` 0 errors, `npx playwright test` 26 passed, `npm run test:prototype` 2 passed, `npm run lint:contract` valid. A fresh-context code review of tickets 07 and 17 to 23 found 5 issues; 4 fixed, and the fifth (edit a person is a partial update) was fixed in the contract.
+
+**Verification of every In Review ticket (30 Dec 2026):** 145 acceptance criteria checked across the 23 tickets: 122 pass, 8 pass on the mock only, 5 pass with a note, 3 partial, 2 fail, 5 can't be verified here (need Pranush, Varun, a real device or the client). Report: `lor-platform/verification-2026-12-30.md`; each ticket has a Verification section. Tickets with every criterion a plain pass: 12, 14, 15, 20. The two failures are in 08 (no lost-phone message) and 09 (a 401 does not send the user to sign-in). They and the smaller findings are new tickets 33 to 39; ticket 33 (the 401 fix) is now built and In Review. Status of all 23 stays In Review.
 
 **Blocked (24 to 27):** they need real endpoints and a staging server from Pranush and Varun. The reason is written on each ticket.
 

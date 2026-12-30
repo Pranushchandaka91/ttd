@@ -33,3 +33,9 @@ Friends & Family has no suggestion path: that list builds itself from approvals.
 Built the PA Lists screen (Party and Friends & Family tabs, filter, masked Aadhaar, view only) and the Suggest a person dialog. Suggested people appear in a Waiting for the politician card, marked Pending, until the politician confirms. A typed Aadhaar is sent only in the POST body and is cleared after any send, successful or not.
 
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 14 files, 135 tests passed; `npm run lint` 0 errors; `npm run build` ok with no mock markers in `dist`; `npx playwright test` 10 passed. A fresh-context code review found 7 important issues, all fixed with regression tests. Lighthouse accessibility 100 on a PA desktop screen and on the politician Approvals screen at phone width.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (5 in all): PASS 4, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

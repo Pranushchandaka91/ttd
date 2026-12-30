@@ -35,3 +35,9 @@ In the politician's History (`/history`), every approved or issued letter has a 
 While doing this I found and fixed a bug in my ticket 20 work: a real letter number such as `Lr.No. MOCK-0001/Dt.30.12.2026` cannot wrap, so a History row containing a letter pushed the table wider than the page, and on a phone the Status column and Cancel were cut off. My earlier History screenshots had no letters in them. The History table now wraps the number and the phone layout moves the date and details under the name. New browser tests check a History page that contains a letter at 360 px and 1280 px: no sideways scrolling, and no button off screen.
 
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 24 files, 237 tests passed; `npm run lint` 0 errors; `npx playwright test` 24 passed; screenshots at 360 px and 1280 px reviewed.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (5 in all): PASS 4, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

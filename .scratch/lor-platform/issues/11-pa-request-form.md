@@ -32,3 +32,14 @@ Q4 and X10: ₹300 uses the same form with no list check until the client answer
 
 ## Review summary
 Form with category, person or new person (Aadhaar hidden as typed), dates, darshan type, companions as a count, referred by. Validation unit-tested. The form is cleared after submit and nothing is stored in the browser. Gap: the PA cannot read the companion limit (`GET /settings` is politician-only), so the server's message is shown; needs a contract change with Pranush. Defaults are marked in code for Q7, X4, X5 and X6.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 6, PARTIAL 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 5 (PARTIAL): Live: phone ("Enter a 10-digit mobile number") and past date messages work. A companion count over the limit is only caught by the server, shown under "Something went wrong" with the message "At most 4 companions are allowed per letter." The PA cannot read the limit from Settings, so the form cannot check it first. Ticket 37.
+
+New Backlog ticket: 37 and 39.
+
+Status stays In Review; only Sahith moves it to Done.

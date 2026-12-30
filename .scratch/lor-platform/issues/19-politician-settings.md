@@ -40,3 +40,9 @@ Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 16 files, 166 te
 ## Review follow-up (30 Dec 2026)
 
 The review found a real bug: uploading a letterhead or signature reloaded the settings, which rebuilt the limits form and silently threw away quota edits that had not been saved. The form is now rebuilt only when a field it edits changes. A new test types a quota, uploads an image, and checks the typed value is still there; I confirmed that test fails on the old code.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (8 in all): PASS 7, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

@@ -37,3 +37,9 @@ Built one History screen for both roles (`/pa/history` and `/history`), read onl
 Choices to know about: the person is found by name only; typing an Aadhaar number there is refused and cleared, with a pointer to Search, so full numbers never go in a filter. A letter with no `term` from the server shows "Not recorded".
 
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 19 files, 212 tests passed; `npm run lint` 0 errors; `npx playwright test` 20 passed; 360 px screenshot reviewed. Cancelling a letter from here is ticket 23.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 7. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

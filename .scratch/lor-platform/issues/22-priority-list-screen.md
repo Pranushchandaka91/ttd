@@ -41,3 +41,14 @@ Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 18 files, 195 te
 ## Review follow-up (30 Dec 2026)
 
 A fresh-context review pointed out that the "Carried from the week of" column was wrong whenever the politician changes the week's start day in Settings: I always counted weeks from Monday, and the PA cannot read Settings to know better. A wrong date is worse than none, so I removed that column. The list still shows order of arrival and the date each request was entered. To get it back properly the server needs to send the week a request was carried from; that is a contract gap for Pranush (add a field to the request or the priority entry). Tests updated; the Monday helper and its tests are gone.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (5 in all): PARTIAL 1, PASS 4. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 1 (PARTIAL): Live: shows order, name, masked Aadhaar, category, darshan date and requested date. There is no "week carried from", on purpose: it needs a server field. Ticket 38.
+
+New Backlog ticket: 38.
+
+Status stays In Review; only Sahith moves it to Done.

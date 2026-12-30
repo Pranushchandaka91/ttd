@@ -38,3 +38,9 @@ This changes the spec: the entering person and the approving person can now be t
 One shared app shell replaces the separate PA and politician shells. The politician's pages reuse the PA screens under top level paths (/new, /search, /approved), and shared pages build their links from the current path so each role stays in its own area.
 
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 135 tests passed; `npm run lint` 0 errors; `npm run build` ok with no mock markers; `npx playwright test` 10 passed, including the two politician flows above.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (5 in all): PASS 4, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

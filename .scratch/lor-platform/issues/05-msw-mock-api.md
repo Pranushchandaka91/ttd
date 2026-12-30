@@ -34,3 +34,14 @@ Typed client (`src/api/`, types generated from the contract) and an MSW 3 mock (
 Checks run: `npm run test` 37 passed (16 contract-conformance cases validated against `openapi.yaml` with ajv, a negative test proving the validator rejects drift, eligibility reasons, quota, idempotency, cancel, week end, login lock-out, PDF escaping); `npm run build` clean; `npm run lint` 0 errors, 2 warnings in shadcn-generated files. Production bundle contains no mock code (grep of `dist/` for the mock markers returned 0).
 Bugs found and fixed while testing: PDF text escaping lost its backslashes (parentheses in a name would corrupt the sample PDF); seed timestamps depended on the weekday (a flaky test on Mondays), now anchored to the start of the mock week.
 Decision for you: removing an entry from the priority list currently only drops its priority and leaves the request in the normal queue (default X11, not yet in the client sheet).
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (6 in all): PASS 5, PARTIAL 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 2 (PARTIAL): Seed has Party and Friends & Family lists, pending, rejected and carried-over requests (priority list). It has no approved, issued or cancelled requests (letters: []). They only exist after someone approves, prints or cancels. Ticket 36.
+
+New Backlog ticket: 36.
+
+Status stays In Review; only Sahith moves it to Done.

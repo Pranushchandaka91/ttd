@@ -31,3 +31,9 @@ Build against the mock until P2 and V4 exist.
 
 ## Review summary
 Search by Aadhaar, phone or name with the detected type shown. A typed Aadhaar goes in the POST body, never a URL, and the box is cleared after sending. Empty result offers Enter as a new person, carried in memory only. Tests include no full Aadhaar in the DOM, URLs or storage.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (6 in all): PASS 5, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

@@ -35,3 +35,11 @@ The riskiest UI in the project. Build against the fake approval from ticket 05, 
 Built Approve, Approve anyway (reason of at least 3 characters, as the server requires) and Reject. One idempotency key is made per dialog and reused on retry, the letter number is shown only after the server confirms, and a quota race or an already-decided request refreshes the queue with a clear message.
 
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 14 files, 135 tests passed; `npm run lint` 0 errors; `npm run build` ok with no mock markers in `dist`; `npx playwright test` 10 passed. A fresh-context code review found 7 important issues, all fixed with regression tests. Lighthouse accessibility 100 on a PA desktop screen and on the politician Approvals screen at phone width.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 7. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+New Backlog ticket: 35.
+
+Status stays In Review; only Sahith moves it to Done.

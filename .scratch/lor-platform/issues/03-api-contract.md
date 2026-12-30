@@ -32,3 +32,12 @@ Roles on each endpoint here become the test list for ticket 26.
 
 ## Review summary
 `contract/openapi.yaml` (OpenAPI 3.0.3) covers every endpoint in spec.md §6 with `x-roles` per operation, a session-cookie security scheme, one success and one error envelope, the error code list, masked-only Aadhaar in responses, and quota as a separate field on the eligibility result. `redocly lint` reports it valid (47 style warnings, mostly missing `operationId`). `npm run gen:api` generates `frontend/src/api/schema.d.ts` (1909 lines). **Still needed: Pranush reads it and agrees in writing (last acceptance criterion).** Varun should add his login details (rate limits, passkey payload shapes, idle timeout) to the auth section.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 6, CAN'T VERIFY 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 7 (CAN'T VERIFY): Pranush's written agreement is not on file. Open item: tell him about the PersonUpdate change.
+
+Status stays In Review; only Sahith moves it to Done.

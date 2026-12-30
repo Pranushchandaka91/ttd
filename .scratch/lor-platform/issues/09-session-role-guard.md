@@ -31,3 +31,15 @@ Do not treat this guard as security. State it in a code comment so nobody later 
 
 ## Review summary
 Session provider, `RequireRole` guard, `/` landing route, sign-out that clears every cached query. Tests: signed-out visitor goes to the right login, PA typing a politician URL is sent home, sign-out returns to sign-in for both roles. Playwright confirms the PA is redirected from `/audit`. 401/403 handling shows through `ErrorBanner`; a global 401 redirect is not done yet.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (6 in all): PASS 4, FAIL 1, CAN'T VERIFY 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Not fully met:
+- Criterion 3 (FAIL): 401 from any call does not return the user to sign-in. Live test: session ended behind the app, then navigating to Approved left the user on the page with a "Signed out" banner and the full shell. Only the first /auth/me check redirects. Ticket 33.
+- Criterion 6 (CAN'T VERIFY): No idle timeout is defined by Varun yet, so nothing to check.
+
+New Backlog ticket: 33 (and 35 for the console error).
+
+Status stays In Review; only Sahith moves it to Done.

@@ -37,3 +37,9 @@ Built the Approvals screen (the politician queue): three groups by category with
 Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 14 files, 135 tests passed; `npm run lint` 0 errors; `npm run build` ok with no mock markers in `dist`; `npx playwright test` 10 passed. A fresh-context code review found 7 important issues, all fixed with regression tests. Lighthouse accessibility 100 on a PA desktop screen and on the politician Approvals screen at phone width.
 
 Redesign on 30 Dec 2026 at Sahith's request: each request is now a flat row (name, Carried over, Eligible / Not eligible chip, darshan date, +companions). Aadhaar, category, referred by, entered date, the reason and the actions open on tap, click, keyboard focus, or hover with a mouse. Re-checked: tsc clean, vitest 136 passed, lint 0 errors, playwright 10 passed, 360 px screenshots reviewed.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (7 in all): PASS 7. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.

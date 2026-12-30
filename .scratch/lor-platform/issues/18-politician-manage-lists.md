@@ -38,3 +38,9 @@ Checks run on 30 Dec 2026: `npx tsc -b` clean; `npx vitest run` 17 files, 183 te
 ## Contract change (30 Dec 2026, decided by Sahith)
 
 A fresh-context review found that the contract made an edit require name, phone and Aadhaar, while the screen deliberately leaves the Aadhaar out unless it is being replaced (the full number is never held on screen). The contract now has a separate `PersonUpdate` schema for `PATCH /lists/{list}/people/{personId}`: every field is optional, only the fields sent are changed, an empty body is refused, and Aadhaar is sent only to replace it. `PersonInput` is unchanged for adding and suggesting. `schema.d.ts` was regenerated, the client uses `PersonUpdate`, and the mock refuses an empty edit. Checks: `npm run lint:contract` valid, `npx tsc -b` clean, `npx vitest run` 238 passed, `npx playwright test` 26 passed. Pranush must be told: see the note in the chat.
+
+## Verification (30 Dec 2026)
+
+Every acceptance criterion was checked (6 in all): PASS 5, PASS (mock only) 1. Full table: `.scratch/lor-platform/verification-2026-12-30.md`.
+
+Status stays In Review; only Sahith moves it to Done.
