@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, Fingerprint, KeyRound } from 'lucide-react'
 import { signInWithPasskey } from '@/lib/passkey'
@@ -8,10 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Spinner } from '@/components/ui/spinner'
 import { AuthLayout } from '@/components/app/auth-layout'
 import { ErrorBanner } from '@/components/app/error-banner'
-import { HOME } from '@/session/guard'
+import { SessionEndedNotice } from '@/components/app/session-ended-notice'
+import { landingFor, type SignInState } from '@/session/guard'
+import { SESSION_ENDED_KEY } from '@/session/session'
 
 export default function LoginPolitician() {
   const navigate = useNavigate()
+  const from = (useLocation().state as SignInState) ?? {}
   const qc = useQueryClient()
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -21,8 +24,9 @@ export default function LoginPolitician() {
     setError(null)
     try {
       const session = await signInWithPasskey()
+      qc.removeQueries({ queryKey: SESSION_ENDED_KEY })
       qc.setQueryData(['session'], session)
-      navigate(HOME[session.role], { replace: true })
+      navigate(landingFor(session.role, from.from), { replace: true })
     } catch (err) {
       setError(err)
     } finally {
@@ -41,6 +45,7 @@ export default function LoginPolitician() {
           <CardDescription className="max-w-[18rem]">Use the passkey on this phone. Your fingerprint or face unlocks it.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
+          <SessionEndedNotice show={!!from.ended && !error} />
           <ErrorBanner error={error} />
           <Button size="lg" className="h-12 w-full" onClick={go} disabled={busy}>
             {busy ? <Spinner data-icon="inline-start" /> : <KeyRound data-icon="inline-start" />}

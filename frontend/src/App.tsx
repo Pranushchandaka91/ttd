@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Landing } from '@/session/landing'
 import { AppLayout } from '@/components/layout/layouts'
 import { RequireRole } from '@/session/guard'
-import { SessionProvider } from '@/session/session'
+import { SessionProvider, endSessionOn401 } from '@/session/session'
 import ComingSoon from '@/pages/coming-soon'
 import LoginPa from '@/pages/login-pa'
 import LoginPolitician from '@/pages/login-politician'
@@ -38,8 +38,15 @@ const SCREENS: Record<string, React.ReactElement> = {
   '/approved': <ApprovedPage />,
 }
 
-export const createQueryClient = () =>
-  new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
+export const createQueryClient = () => {
+  // A 401 from any call means the session is gone, so every failure passes through endSessionOn401.
+  const qc: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: (error) => endSessionOn401(qc, error) }),
+    mutationCache: new MutationCache({ onError: (error) => endSessionOn401(qc, error) }),
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  })
+  return qc
+}
 
 const appQueryClient = createQueryClient()
 

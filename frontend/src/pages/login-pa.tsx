@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { auth } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
@@ -12,11 +12,14 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Spinner } from '@/components/ui/spinner'
 import { AuthLayout } from '@/components/app/auth-layout'
 import { ErrorBanner } from '@/components/app/error-banner'
-import { HOME } from '@/session/guard'
+import { SessionEndedNotice } from '@/components/app/session-ended-notice'
+import { landingFor, type SignInState } from '@/session/guard'
+import { SESSION_ENDED_KEY } from '@/session/session'
 
 /** Step 1 password, step 2 authenticator code. No sign-up and no "forgot password": the politician's office resets accounts. */
 export default function LoginPa() {
   const navigate = useNavigate()
+  const from = (useLocation().state as SignInState) ?? {}
   const qc = useQueryClient()
   const [challengeId, setChallengeId] = useState<string | null>(null)
   const [username, setUsername] = useState('')
@@ -43,8 +46,9 @@ export default function LoginPa() {
         setPassword('')
       } else {
         const session = await auth.paVerify(challengeId, code)
+        qc.removeQueries({ queryKey: SESSION_ENDED_KEY })
         qc.setQueryData(['session'], session)
-        navigate(HOME[session.role], { replace: true })
+        navigate(landingFor(session.role, from.from), { replace: true })
       }
     } catch (err) {
       setError(err)
@@ -73,6 +77,7 @@ export default function LoginPa() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
+            <SessionEndedNotice show={!!from.ended && !error} />
             <ErrorBanner error={error} titles={{ UNAUTHENTICATED: 'Could not sign in' }} />
             <FieldGroup className="gap-4">
               {challengeId ? (

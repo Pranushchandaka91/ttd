@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { getDb } from '@/mocks/db'
-import { RequireRole } from './guard'
+import { RequireRole, landingFor } from './guard'
 import { SessionProvider } from './session'
 
 function renderAt(path: string, role: 'pa' | 'politician' | null) {
@@ -39,5 +39,23 @@ describe('RequireRole', () => {
   it('lets the right role in', async () => {
     renderAt('/queue', 'politician')
     expect(await screen.findByText('Queue')).toBeInTheDocument()
+  })
+})
+
+describe('landingFor', () => {
+  it('returns the screen they were on when it is one of their own', () => {
+    expect(landingFor('pa', '/pa/approved')).toBe('/pa/approved')
+    expect(landingFor('politician', '/history')).toBe('/history')
+  })
+  it('goes home when there is no address, or it belongs to the other role', () => {
+    expect(landingFor('pa', undefined)).toBe('/pa/new')
+    expect(landingFor('politician', undefined)).toBe('/queue')
+    expect(landingFor('pa', '/audit')).toBe('/pa/new')
+    expect(landingFor('politician', '/pa/approved')).toBe('/queue')
+  })
+  it('never follows an address that is not one of the role\'s screens', () => {
+    for (const bad of ['//evil.example', 'https://evil.example/pa/new', '/pa/new?next=//evil.example', '/login', 42, null]) {
+      expect(landingFor('pa', bad)).toBe('/pa/new')
+    }
   })
 })
